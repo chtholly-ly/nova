@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 300" role="img" aria-label="nova">
+  <defs>
+    <linearGradient id="nova-star" x1="110" y1="250" x2="360" y2="30" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1027B9"/>
+      <stop offset=".48" stop-color="#4A6BFF"/>
+      <stop offset="1" stop-color="#7A2CDE"/>
+    </linearGradient>
+    <linearGradient id="nova-orbit" x1="72" y1="236" x2="434" y2="84" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#17C4D4"/>
+      <stop offset=".45" stop-color="#1177F2"/>
+      <stop offset="1" stop-color="#2659F3"/>
+    </linearGradient>
+  </defs>
+  <path d="M260 22 305 119l106 13-79 72 21 103-93-53-92 53 21-103-79-72 106-13 44-97Z" fill="url(#nova-star)"/>
+  <path d="M237 123c0-18 20-29 35-18l70 50c14 10 14 31 0 41l-70 50c-15 11-35 0-35-18V123Z" fill="#fff"/>
+  <path d="M108 105h58M38 105h12M72 105h14M52 155h119M24 155h8M88 207h78M54 207h10" fill="none" stroke="#168DF2" stroke-width="8" stroke-linecap="round"/>
+  <path d="M336 92c97-35 171-25 181 18 13 55-85 130-218 168S53 299 40 245c-5-23 9-49 38-74" fill="none" stroke="url(#nova-orbit)" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="166" cy="155" r="12" fill="#168DF2"/>
+  <circle cx="431" cy="83" r="12" fill="#168DF2"/>
+  <circle cx="276" cy="257" r="14" fill="#17C4D4" stroke="#fff" stroke-width="6"/>
+</svg>

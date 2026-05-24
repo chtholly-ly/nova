@@ -1,0 +1,51 @@
+.idea/
+.vscode/
+*.iml
+
+# Local dependency caches
+.m2/
+node_modules/
+frontend/node_modules/
+
+# Build outputs
+target/
+*/target/
+backend/target/
+frontend/dist/
+
+# Runtime logs and local run scripts
+.runlogs/
+*.log
+*.err.log
+*.out.log
+frontend/dev-server.log
+frontend/dev-server.err.log
+
+# Python cache/test artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local model/data artifacts that are too large for GitHub
+models/**/dataset/
+models/**/datasets/
+models/**/checkpoints/
+models/**/raw_file/
+models/**/*.pt
+models/**/*.pth
+models/**/*.ckpt
+models/**/*.onnx
+models/**/*.npy
+models/**/*.npz
+models/**/*.pkl
+models/**/*.joblib
+models/**/*.csv
+models/**/*.mp4
+models/**/*.avi
+models/**/*.mov
+models/**/*.mkv
+
+# Generated reports
+*.pdf

@@ -1,0 +1,60 @@
+data:
+  raw_data_dir: "KuaiRand-27K/data"
+  processed_dir: "data/processed"
+  checkpoint_dir: "checkpoints"
+
+model:
+  embed_dim: 48
+  user_feat_hidden: 48
+  video_feat_hidden: 48
+  mlp_dims: [96, 48, 24]
+  dropout: 0.35
+  task_names: ["click", "long_view", "like"]
+  task_weights: {"click": 1.0, "long_view": 1.0, "like": 2.0}
+  use_bn: true
+  use_din: true
+  max_seq_len: 20
+  din_hidden: 32
+
+training:
+  lr: 0.001
+  weight_decay: 0.001
+  batch_size: 1024
+  epochs: 30
+  early_stop_patience: 5
+  eval_every_batches: 5000
+  device: "cuda"
+  # Loss settings
+  loss_type: "focal"
+  focal_alpha: 0.25
+  focal_gamma: 1.0
+  label_smoothing: 0.0
+  # Regularization
+  grad_clip_norm: 1.0
+  # LR schedule
+  warmup_epochs: 1
+  cosine_scheduler: true
+
+incremental:
+  enabled: false
+  new_data_path: ""  # set to a different raw_data_dir, or leave empty to use data.raw_data_dir
+  lr: 1e-4
+  epochs: 2
+  batch_size: 1024
+  early_stop_patience: 3
+  cosine_scheduler: false
+
+evaluation:
+  top_n: 10
+  exclude_seen: true
+
+preprocessing:
+  train_ratio: 0.7
+  random_state: 42
+  max_log_rows: 250000
+  use_stat_features: true
+  stat_chunksize: 100000
+  full_data: false
+  sample_rows: 500000
+  chunksize: 100000
+  min_user_interactions: 5

@@ -1,0 +1,1 @@
+"""Data module for KuaiShou-NeuMF recommender."""

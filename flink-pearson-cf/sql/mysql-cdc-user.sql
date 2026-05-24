@@ -1,0 +1,7 @@
+-- MySQL CDC user for Flink. Run with a MySQL admin account.
+CREATE USER IF NOT EXISTS 'flink_cdc'@'%' IDENTIFIED BY 'flink_cdc_123';
+
+GRANT SELECT, RELOAD, SHOW DATABASES, REPLICATION SLAVE, REPLICATION CLIENT
+ON *.* TO 'flink_cdc'@'%';
+
+FLUSH PRIVILEGES;

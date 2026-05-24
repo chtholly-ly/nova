@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git init *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(python -m pytest tests/test_preprocess.py -v)",
+      "Bash(pip install *)",
+      "Bash(python -c \"from src.data.preprocess import load_and_merge_logs; print\\('Import successful'\\)\")",
+      "Bash(python -m pytest tests/test_dataset.py -v)",
+      "Bash(python -c \"from src.data.dataset import CTRDataset; print\\('Import successful'\\)\")",
+      "Bash(python -m pytest tests/test_neumf.py -v)",
+      "Bash(python -m pytest tests/test_train.py -v)",
+      "Bash(python -m pytest tests/test_evaluate.py -v)",
+      "Bash(python *)",
+      "Bash(set PYTHONPATH=.)",
+      "Bash(git rm *)",
+      "mcp__ide__executeCode"
+    ]
+  }
+}

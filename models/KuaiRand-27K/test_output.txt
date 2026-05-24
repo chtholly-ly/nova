@@ -1,0 +1,11 @@
+============================= test session starts =============================
+platform win32 -- Python 3.13.7, pytest-9.0.3, pluggy-1.6.0 -- D:\python\python.exe
+cachedir: .pytest_cache
+rootdir: D:\×ªÒÆ\ÎÄµµ\python web\recommender system
+plugins: anyio-4.11.0
+collecting ... collected 2 items
+
+tests/test_recommend.py::test_recommend_top_n PASSED                     [ 50%]
+tests/test_recommend.py::test_recommend_excludes_seen PASSED             [100%]
+
+======================= 2 passed in 1279.28s (0:21:19) ========================
