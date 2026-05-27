@@ -7,8 +7,10 @@ Endpoints:
   POST /rank/pipeline
 
 The service is deliberately dependency-light so the Java backend can call it in
-development. It will use the KuaiRand predictor if its processed artifacts are
-present; otherwise it returns deterministic ranking scores from the recall score.
+development. In demo mode it ranks backend candidates with deterministic scores
+derived from a fixed 100-row sample of the bundled MMoE training data. KuaiRand
+keeps its stage in the pipeline but is simulated because its usable processed
+online dataset is not present.
 """
 
 from __future__ import annotations
@@ -20,6 +22,8 @@ import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+
+from demo_mmoe_data import demo_source_path, load_demo_rows, rank_with_demo_rows
 
 
 ROOT = Path(__file__).resolve().parent
@@ -94,36 +98,17 @@ def load_kuairand_predictor():
 
 
 def kuairand_rank(payload: dict[str, Any]) -> list[dict[str, Any]]:
-    predictor = load_kuairand_predictor()
-    if predictor is None:
-        return heuristic_rank("kuairand", payload)
-
-    user_id = str(payload.get("userId") or payload.get("user_id") or "")
-    top_n = int(payload.get("topN") or payload.get("top_k") or 20)
-    candidates = payload.get("candidates") or []
-    candidate_ids = [
-        str(item if isinstance(item, str) else item.get("videoId") or item.get("video_id") or item.get("pid") or "")
-        for item in candidates
-    ]
-    candidate_ids = [video_id for video_id in candidate_ids if video_id]
-
-    try:
-        ranked = predictor.recommend(user_id, candidate_ids, top_k=top_n, score_task="click")
-    except Exception:
-        ranked = []
-    if not ranked:
-        return heuristic_rank("kuairand", payload)
-    return [
-        {"videoId": str(video_id), "score": float(score), "source": "kuairand"}
-        for video_id, score in ranked[:top_n]
-    ]
+    # KuaiRand is kept as the fine-rank stage for architecture demonstration.
+    # Its dataset/artifacts are incomplete in this workspace, so use the same
+    # MMoE demo rows and mark the source as simulated.
+    return rank_with_demo_rows("kuairand-simulated", payload) or heuristic_rank("kuairand-simulated", payload)
 
 
 def mmoe_rank(payload: dict[str, Any]) -> list[dict[str, Any]]:
-    # The current MMoE artifact is a state_dict without the fitted encoders/scaler
-    # needed to safely reproduce online features. Keep the endpoint stable and use
-    # recall-score based ranking until a full inference checkpoint is exported.
-    return heuristic_rank("mmoe" if MMOE_MODEL.exists() else "mmoe-fallback", payload)
+    # MMoE owns the demo dataset. Scores are not computed from nova's system
+    # behavior features; each backend candidate is assigned a deterministic row
+    # from the fixed 100-row MMoE sample.
+    return rank_with_demo_rows("mmoe-demo", payload) or heuristic_rank("mmoe-demo-fallback", payload)
 
 
 def pipeline_rank(payload: dict[str, Any]) -> list[dict[str, Any]]:
@@ -140,7 +125,15 @@ def pipeline_rank(payload: dict[str, Any]) -> list[dict[str, Any]]:
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/health":
-            self.write_json({"ok": True, "kuairandLoaded": load_kuairand_predictor() is not None})
+            self.write_json({
+                "ok": True,
+                "mode": "mmoe-demo-sample",
+                "mmoeModelExists": MMOE_MODEL.exists(),
+                "mmoeDemoRows": len(load_demo_rows()),
+                "mmoeDemoSource": demo_source_path(),
+                "kuairandLoaded": False,
+                "kuairandMode": "simulated",
+            })
             return
         self.write_json({"error": "not found"}, status=404)
 

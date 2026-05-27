@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+  <defs>
+    <style>
+      .bg { fill: #f8fafc; }
+      .title { font: 700 34px "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; fill: #172033; }
+      .subtitle { font: 400 18px "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; fill: #5a6478; }
+      .box { fill: #ffffff; stroke: #cbd5e1; stroke-width: 2; rx: 14; }
+      .green { fill: #eaf8f0; stroke: #35a66b; }
+      .blue { fill: #e9f2ff; stroke: #5b8def; }
+      .orange { fill: #fff3e4; stroke: #e58a2a; }
+      .purple { fill: #f0ecff; stroke: #7b61d1; }
+      .text-title { font: 700 22px "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; fill: #14213d; }
+      .text { font: 400 16px "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; fill: #475467; }
+      .small { font: 400 14px "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; fill: #667085; }
+      .arrow { stroke: #64748b; stroke-width: 3; fill: none; marker-end: url(#arrow); }
+    </style>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L9,3 L0,6 Z" fill="#64748b"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" width="1280" height="720"/>
+  <text class="title" x="60" y="62">增量微调流程</text>
+  <text class="subtitle" x="60" y="95">用户产生新行为后，由 Flink 触发训练任务，worker 消费任务并更新模型版本</text>
+
+  <rect class="box blue" x="70" y="235" width="190" height="170"/>
+  <text class="text-title" x="112" y="282">行为产生</text>
+  <text class="text" x="105" y="318">播放/点赞</text>
+  <text class="text" x="105" y="348">收藏/评论</text>
+  <text class="small" x="105" y="378">写入 behavior_logs</text>
+
+  <rect class="box green" x="320" y="235" width="210" height="170"/>
+  <text class="text-title" x="365" y="282">Flink 监听</text>
+  <text class="text" x="355" y="318">CDC 捕获变化</text>
+  <text class="text" x="355" y="348">按批次聚合</text>
+  <text class="small" x="355" y="378">flink-train-trigger</text>
+
+  <rect class="box orange" x="590" y="235" width="210" height="170"/>
+  <text class="text-title" x="635" y="282">训练任务</text>
+  <text class="text" x="625" y="318">Redis: task:todo</text>
+  <text class="text" x="625" y="348">Kafka: nova_train_tasks</text>
+  <text class="small" x="625" y="378">包含行为批次范围</text>
+
+  <rect class="box purple" x="860" y="235" width="210" height="170"/>
+  <text class="text-title" x="904" y="282">增量微调</text>
+  <text class="text" x="895" y="318">加载新增行为</text>
+  <text class="text" x="895" y="348">构建特征表</text>
+  <text class="small" x="895" y="378">MMoE + KuaiRand</text>
+
+  <rect class="box" x="490" y="515" width="310" height="100"/>
+  <text class="text-title" x="555" y="555">训练完成</text>
+  <text class="text" x="535" y="588">Redis: task:done</text>
+  <text class="small" x="535" y="612">记录模型版本和训练结果</text>
+
+  <path class="arrow" d="M260 320 H315"/>
+  <path class="arrow" d="M530 320 H585"/>
+  <path class="arrow" d="M800 320 H855"/>
+  <path class="arrow" d="M965 405 C965 520 820 565 805 565"/>
+
+  <rect class="box" x="150" y="520" width="240" height="95"/>
+  <text class="text-title" x="200" y="558">全量训练</text>
+  <text class="text" x="185" y="590">定期使用历史数据</text>
+  <text class="small" x="185" y="614">保证长期稳定性</text>
+
+  <path class="arrow" d="M390 565 H485"/>
+
+  <text class="small" x="60" y="665">训练策略：定期全量训练 + 用户行为触发增量训练，兼顾稳定性和实时兴趣变化。</text>
+</svg>
+

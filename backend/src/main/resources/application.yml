@@ -65,3 +65,17 @@ app:
       enabled: ${MODEL_SERVICE_ENABLED:true}
       base-url: ${MODEL_SERVICE_BASE_URL:http://127.0.0.1:18080}
       timeout-ms: ${MODEL_SERVICE_TIMEOUT_MS:1500}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:192.168.88.161:9092}
+    behavior:
+      enabled: ${KAFKA_BEHAVIOR_ENABLED:true}
+      topic: ${KAFKA_BEHAVIOR_TOPIC:nova_behavior_logs}
+      acks: ${KAFKA_BEHAVIOR_ACKS:1}
+      linger-ms: ${KAFKA_BEHAVIOR_LINGER_MS:0}
+      retries: ${KAFKA_BEHAVIOR_RETRIES:3}
+    user-tags:
+      enabled: ${KAFKA_USER_TAGS_ENABLED:true}
+      topic: ${KAFKA_USER_TAGS_TOPIC:nova_user_tag_events}
+      acks: ${KAFKA_USER_TAGS_ACKS:1}
+      linger-ms: ${KAFKA_USER_TAGS_LINGER_MS:0}
+      retries: ${KAFKA_USER_TAGS_RETRIES:3}

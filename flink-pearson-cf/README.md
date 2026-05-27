@@ -1,5 +1,27 @@
 # flink-pearson-cf
 
+## Kafka Mode
+
+The job now consumes backend behavior events from Kafka instead of MySQL CDC.
+
+Input topic:
+
+```text
+nova_behavior_logs
+```
+
+Output topic:
+
+```text
+nova_recall_cf
+```
+
+Flink Web UI Program Arguments:
+
+```text
+--kafka-bootstrap node1.itcast.cn:9092 --behavior-topic nova_behavior_logs --kafka-group-id nova-pearson-cf --kafka-startup-mode latest --kafka-topic nova_recall_cf --mysql-host 192.168.88.1 --mysql-port 3306 --mysql-user flink_cdc --mysql-password flink_cdc_123 --mysql-database flink-video --redis-host 192.168.88.1 --redis-port 6379 --top-n 20 --max-neighbors 50 --parallelism 1
+```
+
 实时监听用户行为日志，增量维护用户-视频评分向量，计算皮尔逊相似度做协同过滤召回，并写入 Redis + Kafka。
 
 ## 链路

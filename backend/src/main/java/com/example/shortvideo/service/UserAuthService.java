@@ -27,12 +27,18 @@ public class UserAuthService {
     private final JdbcTemplate jdbcTemplate;
     private final MinioStorageService minioStorageService;
     private final UserFollowService userFollowService;
+    private final UserTagEventKafkaPublisher userTagEventKafkaPublisher;
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
-    public UserAuthService(JdbcTemplate jdbcTemplate, MinioStorageService minioStorageService, UserFollowService userFollowService) {
+    public UserAuthService(
+            JdbcTemplate jdbcTemplate,
+            MinioStorageService minioStorageService,
+            UserFollowService userFollowService,
+            UserTagEventKafkaPublisher userTagEventKafkaPublisher) {
         this.jdbcTemplate = jdbcTemplate;
         this.minioStorageService = minioStorageService;
         this.userFollowService = userFollowService;
+        this.userTagEventKafkaPublisher = userTagEventKafkaPublisher;
     }
 
     @PostConstruct
@@ -164,6 +170,8 @@ public class UserAuthService {
                     passwordEncoder.encode(normalizedPassword),
                     normalizedUserCode);
         }
+        String oldTags = user.interestTags() == null ? "" : user.interestTags();
+        String newTagsValue = serializeTags(interestTags);
         jdbcTemplate.update("""
                 UPDATE users
                 SET nickname = ?,
@@ -180,11 +188,19 @@ public class UserAuthService {
                 normalizeOptional(bio, "Record my videos, recommendations and life moments.", 255),
                 normalizeOptional(location, "Unset", 80),
                 normalizeOptional(age, "Unset", 32),
-                serializeTags(interestTags),
+                newTagsValue,
                 normalizedUserCode);
         DbUser updated = findByUserCode(normalizedUserCode);
         if (updated == null) {
             throw new IllegalArgumentException("User not found");
+        }
+        String updatedTags = updated.interestTags() == null ? "" : updated.interestTags();
+        if (!oldTags.equals(updatedTags)) {
+            userTagEventKafkaPublisher.publishInterestTagsUpdated(
+                    normalizedUserCode,
+                    oldTags,
+                    updatedTags,
+                    parseTags(updatedTags));
         }
         return authPayload(updated, true);
     }

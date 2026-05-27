@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+  <defs>
+    <style>
+      .bg { fill: #f8fafc; }
+      .title { font: 700 34px "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; fill: #172033; }
+      .subtitle { font: 400 18px "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; fill: #5a6478; }
+      .box { fill: #ffffff; stroke: #cbd5e1; stroke-width: 2; rx: 14; }
+      .orange { fill: #fff3e4; stroke: #e58a2a; }
+      .blue { fill: #e9f2ff; stroke: #5b8def; }
+      .text-title { font: 700 22px "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; fill: #14213d; }
+      .text { font: 400 16px "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; fill: #475467; }
+      .small { font: 400 14px "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; fill: #667085; }
+      .arrow { stroke: #64748b; stroke-width: 3; fill: none; marker-end: url(#arrow); }
+    </style>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L9,3 L0,6 Z" fill="#64748b"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" width="1280" height="720"/>
+  <text class="title" x="60" y="62">粗排阶段流程</text>
+  <text class="subtitle" x="60" y="95">使用 MMoE 对召回候选集进行初步筛选和排序</text>
+
+  <rect class="box blue" x="80" y="245" width="210" height="170"/>
+  <text class="text-title" x="122" y="292">召回候选</text>
+  <text class="text" x="115" y="328">Redis 候选集</text>
+  <text class="text" x="115" y="358">Top 100 视频</text>
+  <text class="small" x="115" y="388">含召回来源和分数</text>
+
+  <rect class="box" x="360" y="170" width="230" height="320"/>
+  <text class="text-title" x="432" y="220">特征构建</text>
+  <text class="text" x="400" y="262">用户特征</text>
+  <text class="text" x="400" y="298">视频特征</text>
+  <text class="text" x="400" y="334">行为特征</text>
+  <text class="text" x="400" y="370">召回分数</text>
+  <text class="small" x="400" y="418">形成模型输入</text>
+
+  <rect class="box orange" x="660" y="170" width="260" height="320"/>
+  <text class="text-title" x="725" y="220">MMoE 粗排</text>
+  <text class="text" x="705" y="262">多专家网络</text>
+  <text class="text" x="705" y="298">门控网络</text>
+  <text class="text" x="705" y="334">多任务目标</text>
+  <text class="text" x="705" y="370">点击/播放/点赞</text>
+  <text class="small" x="705" y="418">POST /rank/mmoe</text>
+
+  <rect class="box" x="990" y="245" width="210" height="170"/>
+  <text class="text-title" x="1030" y="292">粗排结果</text>
+  <text class="text" x="1025" y="328">按分数排序</text>
+  <text class="text" x="1025" y="358">保留 Top 50</text>
+  <text class="small" x="1025" y="388">rank:coarse:{userId}</text>
+
+  <path class="arrow" d="M290 330 H355"/>
+  <path class="arrow" d="M590 330 H655"/>
+  <path class="arrow" d="M920 330 H985"/>
+
+  <rect class="box" x="355" y="560" width="570" height="70"/>
+  <text class="text" x="420" y="602">目标：在保证速度的前提下过滤低相关候选，为精排减少计算量。</text>
+</svg>
+

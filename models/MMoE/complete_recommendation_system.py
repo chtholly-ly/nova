@@ -30,6 +30,7 @@ from datetime import datetime
 import warnings
 import copy
 from tqdm import tqdm
+from models.model_artifacts import ModelArtifactManager
 
 warnings.filterwarnings('ignore')
 
@@ -712,6 +713,16 @@ class CompleteRecommendationSystem:
 
         self.logger.info("\n========== 开始精排模型训练 ==========")
         self.rank.train(train_loader, val_loader, cardinalities)
+
+        artifact_manager = ModelArtifactManager(model_dir="models/current")
+        artifact_manager.save_full_artifacts(
+            system=self,
+            cardinalities=cardinalities,
+            metrics=None,
+            version_type="full"
+        )
+
+        self.logger.info("✓ 全量训练模型产物已完整保存至 models/current")
 
         self.logger.info("\n========== 在测试集进行真实评估 ==========")
         metrics = self.rank.evaluate(test_loader)

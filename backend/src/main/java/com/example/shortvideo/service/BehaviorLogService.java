@@ -14,6 +14,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -28,11 +29,17 @@ public class BehaviorLogService {
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
     private final VideoCatalogService videoCatalogService;
+    private final BehaviorLogKafkaPublisher behaviorLogKafkaPublisher;
 
-    public BehaviorLogService(JdbcTemplate jdbcTemplate, ObjectMapper objectMapper, VideoCatalogService videoCatalogService) {
+    public BehaviorLogService(
+            JdbcTemplate jdbcTemplate,
+            ObjectMapper objectMapper,
+            VideoCatalogService videoCatalogService,
+            BehaviorLogKafkaPublisher behaviorLogKafkaPublisher) {
         this.jdbcTemplate = jdbcTemplate;
         this.objectMapper = objectMapper;
         this.videoCatalogService = videoCatalogService;
+        this.behaviorLogKafkaPublisher = behaviorLogKafkaPublisher;
     }
 
     public void recordExposure(String userCode, Map<String, Object> video, String scene) {
@@ -93,6 +100,20 @@ public class BehaviorLogService {
         int longView = playTimeMs > 0 && durationMs > 0 && playTimeMs >= Math.min(durationMs * 0.8, 30_000) ? 1 : 0;
         int isProfileEnter = flag(behaviorType, "profile_enter");
         int isRand = intProperty(properties, "isRand", 0);
+        String eventDate = localTime.format(DATE_FORMAT);
+        String eventHourmin = localTime.format(HOUR_MIN_FORMAT);
+        String eventHour = localTime.format(HOUR_FORMAT);
+        long eventTimeMs = eventInstant.toEpochMilli();
+        long exposedTime = eventInstant.getEpochSecond();
+        String tab = stringProperty(properties, "tab", "1");
+        BigDecimal watchTime = millisToSeconds(playTimeMs);
+        BigDecimal duration = millisToSeconds(durationMs);
+        String categoryId = firstText(video.categoryId(), video.category());
+        String tagName = firstText(video.tagName(), video.category());
+        long authorFansCount = longProperty(properties, "authorFansCount", "author_fans_count", 0);
+        String requestId = stringProperty(properties, "requestId", null);
+        String source = stringProperty(properties, "source", behaviorType);
+        String propertiesJson = toJson(properties);
 
         jdbcTemplate.update("""
                 INSERT INTO behavior_logs (
@@ -121,12 +142,12 @@ public class BehaviorLogService {
                 video.authorUserId(),
                 behaviorType,
                 java.sql.Timestamp.from(eventInstant),
-                localTime.format(DATE_FORMAT),
-                localTime.format(HOUR_MIN_FORMAT),
-                eventInstant.toEpochMilli(),
-                localTime.format(DATE_FORMAT),
-                localTime.format(HOUR_FORMAT),
-                eventInstant.getEpochSecond(),
+                eventDate,
+                eventHourmin,
+                eventTimeMs,
+                eventDate,
+                eventHour,
+                exposedTime,
                 isClick,
                 isLike,
                 isFollow,
@@ -140,9 +161,9 @@ public class BehaviorLogService {
                 commentStayTime,
                 isProfileEnter,
                 isRand,
-                stringProperty(properties, "tab", "1"),
-                millisToSeconds(playTimeMs),
-                millisToSeconds(durationMs),
+                tab,
+                watchTime,
+                duration,
                 isLike,
                 isClick,
                 isComment,
@@ -150,17 +171,158 @@ public class BehaviorLogService {
                 collect,
                 isForward,
                 isHate,
-                firstText(video.categoryId(), video.category()),
+                categoryId,
                 video.categoryLevel(),
                 video.parentId(),
                 video.rootId(),
-                firstText(video.tagName(), video.category()),
+                tagName,
                 video.title(),
-                longProperty(properties, "authorFansCount", "author_fans_count", 0),
-                stringProperty(properties, "requestId", null),
+                authorFansCount,
+                requestId,
                 scene,
-                stringProperty(properties, "source", behaviorType),
-                toJson(properties));
+                source,
+                propertiesJson);
+        publishKafkaLog(
+                eventId,
+                findLogId(eventId),
+                user,
+                video,
+                behaviorType,
+                eventInstant,
+                eventDate,
+                eventHourmin,
+                eventHour,
+                eventTimeMs,
+                exposedTime,
+                isClick,
+                isLike,
+                isFollow,
+                isComment,
+                isForward,
+                isHate,
+                longView,
+                playTimeMs,
+                durationMs,
+                profileStayTime,
+                commentStayTime,
+                isProfileEnter,
+                isRand,
+                tab,
+                watchTime,
+                duration,
+                collect,
+                categoryId,
+                tagName,
+                authorFansCount,
+                requestId,
+                scene,
+                source,
+                properties);
+    }
+
+    private void publishKafkaLog(
+            String eventId,
+            Long logId,
+            UserIdentity user,
+            VideoCatalogService.VideoSnapshot video,
+            String behaviorType,
+            Instant eventInstant,
+            String eventDate,
+            String eventHourmin,
+            String eventHour,
+            long eventTimeMs,
+            long exposedTime,
+            int isClick,
+            int isLike,
+            int isFollow,
+            int isComment,
+            int isForward,
+            int isHate,
+            int longView,
+            long playTimeMs,
+            long durationMs,
+            long profileStayTime,
+            long commentStayTime,
+            int isProfileEnter,
+            int isRand,
+            String tab,
+            BigDecimal watchTime,
+            BigDecimal duration,
+            int collect,
+            String categoryId,
+            String tagName,
+            long authorFansCount,
+            String requestId,
+            String scene,
+            String source,
+            Map<String, Object> properties) {
+        Map<String, Object> after = new LinkedHashMap<>();
+        after.put("id", logId);
+        after.put("event_id", eventId);
+        after.put("user_id", user.userId());
+        after.put("user_code", user.userCode());
+        after.put("video_id", video.id());
+        after.put("video_code", video.videoCode());
+        after.put("author_user_id", video.authorUserId());
+        after.put("author_user_code", video.authorUserCode());
+        after.put("behavior_type", behaviorType);
+        after.put("event_time", eventInstant.toString());
+        after.put("event_date", eventDate);
+        after.put("event_hourmin", eventHourmin);
+        after.put("event_time_ms", eventTimeMs);
+        after.put("p_date", eventDate);
+        after.put("p_hour", eventHour);
+        after.put("exposed_time", exposedTime);
+        after.put("is_click", isClick);
+        after.put("is_like", isLike);
+        after.put("is_follow", isFollow);
+        after.put("is_comment", isComment);
+        after.put("is_forward", isForward);
+        after.put("is_hate", isHate);
+        after.put("long_view", longView);
+        after.put("play_time_ms", playTimeMs);
+        after.put("duration_ms", durationMs);
+        after.put("profile_stay_time", profileStayTime);
+        after.put("comment_stay_time", commentStayTime);
+        after.put("is_profile_enter", isProfileEnter);
+        after.put("is_rand", isRand);
+        after.put("tab", tab);
+        after.put("watch_time", watchTime);
+        after.put("duration", duration);
+        after.put("cvm_like", isLike);
+        after.put("click", isClick);
+        after.put("comment", isComment);
+        after.put("follow", isFollow);
+        after.put("collect", collect);
+        after.put("forward", isForward);
+        after.put("hate", isHate);
+        after.put("category_id", categoryId);
+        after.put("category_level", video.categoryLevel());
+        after.put("parent_id", video.parentId());
+        after.put("root_id", video.rootId());
+        after.put("tag_name", tagName);
+        after.put("title", video.title());
+        after.put("author_fans_count", authorFansCount);
+        after.put("request_id", requestId);
+        after.put("scene", scene);
+        after.put("source", source);
+        after.put("properties", properties == null ? Map.of() : properties);
+
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("op", "c");
+        payload.put("source", "backend");
+        payload.put("table", "behavior_logs");
+        payload.put("ts_ms", System.currentTimeMillis());
+        payload.put("after", after);
+        behaviorLogKafkaPublisher.publish(eventId, payload);
+    }
+
+    private Long findLogId(String eventId) {
+        try {
+            return jdbcTemplate.queryForObject("SELECT id FROM behavior_logs WHERE event_id = ?", Long.class, eventId);
+        } catch (EmptyResultDataAccessException exception) {
+            return null;
+        }
     }
 
     private boolean hasLoggedInUser(String userCode) {

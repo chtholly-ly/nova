@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+  <defs>
+    <style>
+      .bg { fill: #f8fafc; }
+      .title { font: 700 34px "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; fill: #172033; }
+      .subtitle { font: 400 18px "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; fill: #5a6478; }
+      .box { fill: #ffffff; stroke: #cbd5e1; stroke-width: 2; rx: 14; }
+      .purple { fill: #f0ecff; stroke: #7b61d1; }
+      .blue { fill: #e9f2ff; stroke: #5b8def; }
+      .text-title { font: 700 22px "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; fill: #14213d; }
+      .text { font: 400 16px "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; fill: #475467; }
+      .small { font: 400 14px "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; fill: #667085; }
+      .arrow { stroke: #64748b; stroke-width: 3; fill: none; marker-end: url(#arrow); }
+    </style>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L9,3 L0,6 Z" fill="#64748b"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" width="1280" height="720"/>
+  <text class="title" x="60" y="62">精排阶段流程</text>
+  <text class="subtitle" x="60" y="95">使用 KuaiRand 模型对粗排结果进行更细粒度的兴趣预测</text>
+
+  <rect class="box blue" x="80" y="250" width="210" height="160"/>
+  <text class="text-title" x="122" y="296">粗排结果</text>
+  <text class="text" x="115" y="332">Top 50 候选</text>
+  <text class="text" x="115" y="362">MMoE 分数</text>
+  <text class="small" x="115" y="390">rank:coarse:{userId}</text>
+
+  <rect class="box" x="360" y="175" width="245" height="310"/>
+  <text class="text-title" x="430" y="222">精排特征</text>
+  <text class="text" x="400" y="262">用户偏好</text>
+  <text class="text" x="400" y="298">视频内容</text>
+  <text class="text" x="400" y="334">历史行为</text>
+  <text class="text" x="400" y="370">上下文信息</text>
+  <text class="small" x="400" y="418">更丰富的特征组合</text>
+
+  <rect class="box purple" x="675" y="175" width="250" height="310"/>
+  <text class="text-title" x="730" y="222">KuaiRand 精排</text>
+  <text class="text" x="715" y="262">兴趣分数预测</text>
+  <text class="text" x="715" y="298">点击倾向预测</text>
+  <text class="text" x="715" y="334">观看偏好建模</text>
+  <text class="text" x="715" y="370">候选重新排序</text>
+  <text class="small" x="715" y="418">POST /rank/kuairand</text>
+
+  <rect class="box" x="995" y="250" width="210" height="160"/>
+  <text class="text-title" x="1038" y="296">精排结果</text>
+  <text class="text" x="1030" y="332">保留 Top 20</text>
+  <text class="text" x="1030" y="362">进入重排阶段</text>
+  <text class="small" x="1030" y="390">rank:fine:{userId}</text>
+
+  <path class="arrow" d="M290 330 H355"/>
+  <path class="arrow" d="M605 330 H670"/>
+  <path class="arrow" d="M925 330 H990"/>
+
+  <rect class="box" x="355" y="560" width="570" height="70"/>
+  <text class="text" x="410" y="602">目标：用更强模型提升排序准确性，为最终展示列表提供主排序依据。</text>
+</svg>
+

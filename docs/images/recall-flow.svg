@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+  <defs>
+    <style>
+      .bg { fill: #f8fafc; }
+      .title { font: 700 34px "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; fill: #172033; }
+      .subtitle { font: 400 18px "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; fill: #5a6478; }
+      .box { fill: #ffffff; stroke: #cbd5e1; stroke-width: 2; rx: 14; }
+      .green { fill: #eaf8f0; stroke: #35a66b; }
+      .blue { fill: #e9f2ff; stroke: #5b8def; }
+      .yellow { fill: #fff8df; stroke: #d59b21; }
+      .text-title { font: 700 22px "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; fill: #14213d; }
+      .text { font: 400 16px "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; fill: #475467; }
+      .small { font: 400 14px "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; fill: #667085; }
+      .arrow { stroke: #64748b; stroke-width: 3; fill: none; marker-end: url(#arrow); }
+    </style>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L9,3 L0,6 Z" fill="#64748b"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" width="1280" height="720"/>
+  <text class="title" x="60" y="62">召回阶段流程</text>
+  <text class="subtitle" x="60" y="95">通过 Flink 实时计算生成候选视频集合，为后续排序阶段缩小范围</text>
+
+  <rect class="box blue" x="80" y="155" width="230" height="150"/>
+  <text class="text-title" x="135" y="198">行为日志</text>
+  <text class="text" x="115" y="232">behavior_logs</text>
+  <text class="text" x="115" y="260">播放/点赞/收藏</text>
+  <text class="text" x="115" y="288">评论/分享等</text>
+
+  <rect class="box green" x="80" y="395" width="230" height="150"/>
+  <text class="text-title" x="128" y="438">用户兴趣</text>
+  <text class="text" x="115" y="472">users.interest_tags</text>
+  <text class="text" x="115" y="500">视频分类</text>
+  <text class="text" x="115" y="528">视频标签</text>
+
+  <rect class="box blue" x="390" y="155" width="260" height="150"/>
+  <text class="text-title" x="440" y="198">协同过滤召回</text>
+  <text class="text" x="425" y="232">Pearson 相似度</text>
+  <text class="text" x="425" y="260">相似用户兴趣迁移</text>
+  <text class="small" x="425" y="288">flink-pearson-cf</text>
+
+  <rect class="box green" x="390" y="395" width="260" height="150"/>
+  <text class="text-title" x="440" y="438">知识推荐召回</text>
+  <text class="text" x="425" y="472">标签/分类匹配</text>
+  <text class="text" x="425" y="500">热度 + 新鲜度</text>
+  <text class="small" x="425" y="528">flink-tag-recall</text>
+
+  <rect class="box yellow" x="735" y="245" width="250" height="190"/>
+  <text class="text-title" x="795" y="290">Redis 候选集</text>
+  <text class="text" x="765" y="325">recall:cf:user:{userId}</text>
+  <text class="text" x="765" y="355">recall:tag:user:{userId}</text>
+  <text class="text" x="765" y="385">Sorted Set 存储</text>
+  <text class="small" x="765" y="415">member=videoId, score=召回分</text>
+
+  <rect class="box" x="1060" y="245" width="160" height="190"/>
+  <text class="text-title" x="1095" y="290">合并过滤</text>
+  <text class="text" x="1088" y="325">分数叠加</text>
+  <text class="text" x="1088" y="355">公开视频</text>
+  <text class="text" x="1088" y="385">Top 100</text>
+
+  <path class="arrow" d="M310 230 H385"/>
+  <path class="arrow" d="M310 470 H385"/>
+  <path class="arrow" d="M650 230 C705 230 705 305 730 320"/>
+  <path class="arrow" d="M650 470 C705 470 705 375 730 360"/>
+  <path class="arrow" d="M985 340 H1055"/>
+
+  <text class="small" x="60" y="665">召回目标：快速生成候选视频，不直接决定最终顺序。</text>
+</svg>
+

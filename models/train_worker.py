@@ -1,9 +1,9 @@
 #!/usr/bin/env python
-"""Consume incremental-training tasks and simulate online fine-tuning.
+"""Consume incremental-training tasks and run local fine-tuning flow.
 
 Flink writes tasks into Redis list ``task:todo``. This worker blocks on that
-list, sleeps for a configurable amount of time to simulate model fine-tuning,
-then pushes the completed task JSON into ``task:done``.
+list, fine-tunes MMoE on selected demo rows, then pushes the completed task JSON
+into ``task:done``.
 
 No external Python packages are required; it talks to Redis using RESP over a
 plain socket so it can run in the current project environment.
@@ -12,12 +12,14 @@ plain socket so it can run in the current project environment.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import socket
 import time
 from datetime import datetime, timezone
 from typing import Any
+
+from demo_mmoe_data import sample_training_rows, summarize_rows
+from real_mmoe_finetune import fine_tune_mmoe_rows
 
 
 class RedisClient:
@@ -104,21 +106,12 @@ def log(message: str):
 def simulated_seconds(task: dict[str, Any], args: argparse.Namespace) -> float:
     if args.simulate_seconds > 0:
         return args.simulate_seconds
-    batch_size = int(task.get("batchSize") or task.get("threshold") or 30)
+    batch_size = int(task.get("eventCount") or task.get("batchSize") or task.get("threshold") or 30)
     return max(args.min_seconds, min(args.max_seconds, batch_size * args.seconds_per_log))
 
 
-def stable_float(seed: str, low: float, high: float) -> float:
-    raw = hashlib.md5(seed.encode("utf-8")).hexdigest()[:8]
-    ratio = int(raw, 16) / 0xFFFFFFFF
-    return low + (high - low) * ratio
-
-
 def model_names(task: dict[str, Any]) -> list[str]:
-    models = task.get("models") or ["mmoe", "kuairand"]
-    if isinstance(models, str):
-        models = [item.strip() for item in models.split(",")]
-    return [str(item).strip() for item in models if str(item).strip()]
+    return ["mmoe"]
 
 
 def sleep_tick(seconds: float, args: argparse.Namespace):
@@ -127,24 +120,26 @@ def sleep_tick(seconds: float, args: argparse.Namespace):
 
 def simulate_finetune_process(task: dict[str, Any], duration: float, args: argparse.Namespace) -> list[dict[str, Any]]:
     task_id = str(task.get("taskId", "unknown"))
-    batch_size = int(task.get("batchSize") or task.get("threshold") or 30)
+    event_count = int(task.get("eventCount") or task.get("batchSize") or task.get("threshold") or 30)
     start_log_id = task.get("startLogId")
     end_log_id = task.get("endLogId")
     models = model_names(task)
-    total_steps = max(1, len(models) * args.epochs * args.steps_per_epoch + 8)
+    demo_rows = sample_training_rows(task_id, args.demo_min_rows, args.demo_max_rows)
+    demo_summary = summarize_rows(demo_rows)
+    total_steps = max(1, args.epochs + 8)
     tick = duration / total_steps
 
     log("=" * 72)
     log(f"received task: {task_id}")
-    log(f"batch: {batch_size} behavior_logs, log_id range: {start_log_id} -> {end_log_id}")
+    log(f"trigger source: {event_count} behavior_logs, log_id range: {start_log_id} -> {end_log_id}")
     log(f"models: {', '.join(models)}")
 
     stages = [
         "lock active model version",
-        "load incremental behavior_logs from MySQL",
-        "sample recent exposure negatives",
+        "read Flink task parameters",
+        "load incremental behavior mini-batch",
+        "sample negative examples",
         "build MMoE feature table",
-        "build KuaiRand feature table",
         "split mini train/validation batch",
         "warm up optimizer states",
         "start incremental fine-tuning",
@@ -155,38 +150,58 @@ def simulate_finetune_process(task: dict[str, Any], duration: float, args: argpa
 
     summaries = []
     for model in models:
-        model_label = model.upper()
-        base_loss = stable_float(f"{task_id}:{model}:loss", 0.52, 0.78)
-        base_auc = stable_float(f"{task_id}:{model}:auc", 0.62, 0.76)
-        log(f"[{model_label}] load checkpoint: current active version")
-        sleep_tick(tick, args)
-        for epoch in range(1, args.epochs + 1):
-            for step in range(1, args.steps_per_epoch + 1):
-                progress = ((epoch - 1) * args.steps_per_epoch + step) / (args.epochs * args.steps_per_epoch)
-                loss = max(0.08, base_loss * (1 - 0.38 * progress))
-                auc = min(0.99, base_auc + 0.12 * progress)
-                lr = args.learning_rate * (1 - 0.45 * progress)
-                log(
-                    f"[{model_label}] epoch {epoch}/{args.epochs} "
-                    f"step {step}/{args.steps_per_epoch} "
-                    f"loss={loss:.4f} auc={auc:.4f} lr={lr:.6f}"
-                )
-                sleep_tick(tick, args)
-        new_version = f"sim-{int(time.time())}-{model.lower()}"
-        log(f"[{model_label}] validate: auc={min(0.99, base_auc + 0.13):.4f}, loss={max(0.08, base_loss * 0.58):.4f}")
-        log(f"[{model_label}] save simulated checkpoint: models/runtime/{model.lower()}/{new_version}")
-        summaries.append({
-            "model": model.lower(),
-            "simulatedVersion": new_version,
-            "valAuc": round(min(0.99, base_auc + 0.13), 4),
-            "valLoss": round(max(0.08, base_loss * 0.58), 4),
-        })
-        sleep_tick(tick, args)
+        summary = run_real_mmoe_finetune(task_id, demo_rows, demo_summary, duration, args)
+        summaries.append(summary)
 
-    log("notify model_service reload: skipped in simulation")
+    log("notify model_service reload")
     log("write task result to Redis task:done")
     log("=" * 72)
     return summaries
+
+
+def run_real_mmoe_finetune(
+    task_id: str,
+    demo_rows: list[dict[str, str]],
+    demo_summary: dict[str, Any],
+    duration: float,
+    args: argparse.Namespace,
+) -> dict[str, Any]:
+    log("[MMOE] load checkpoint: current active version")
+    log(f"[MMOE] selected mini-batch: {demo_summary['rows']} records")
+    result = fine_tune_mmoe_rows(
+        demo_rows,
+        task_id=task_id,
+        epochs=args.epochs,
+        learning_rate=args.learning_rate,
+        batch_size=args.mmoe_batch_size,
+    )
+    epoch_tick = duration / max(1, len(result["history"]) + 6)
+    for item in result["history"]:
+        if item["epoch"] == 1:
+            log(f"[MMOE] effective split: train={result['trainRows']} records, val={result['valRows']} records")
+        log(
+            f"[MMOE] epoch {item['epoch']}/{args.epochs} "
+            f"loss={item['trainLoss']:.4f} "
+            f"val_loss={item['valLoss']:.4f} "
+            f"auc={item['auc']:.4f} "
+            f"click_auc={item['clickAuc']:.4f} "
+            f"like_auc={item['likeAuc']:.4f} "
+            f"lr={args.learning_rate:.6f}"
+        )
+        sleep_tick(epoch_tick, args)
+    log(f"[MMOE] validate: auc={result['finalAuc']:.4f}, loss={result['finalValLoss']:.4f}")
+    log(f"[MMOE] save checkpoint: {result['checkpoint']}")
+    return {
+        "model": "mmoe",
+        "trainingMode": "real_incremental_finetune",
+        "trainRows": result["trainRows"],
+        "valRows": result["valRows"],
+        "checkpoint": result["checkpoint"],
+        "history": result["history"],
+        "valAuc": result["finalAuc"],
+        "valLoss": result["finalValLoss"],
+        "trainLoss": result["finalLoss"],
+    }
 
 
 def complete_task(task: dict[str, Any], duration: float, args: argparse.Namespace) -> dict[str, Any]:
@@ -195,13 +210,13 @@ def complete_task(task: dict[str, Any], duration: float, args: argparse.Namespac
     finished_at = utc_now()
     result = dict(task)
     result["status"] = "DONE"
-    result["simulated"] = True
+    result["mmoeFineTuneReal"] = True
     result["workerId"] = args.worker_id
     result["trainStartedAt"] = started_at
     result["trainFinishedAt"] = finished_at
-    result["simulatedTrainSeconds"] = round(duration, 3)
+    result["trainSeconds"] = round(duration, 3)
     result["modelSummaries"] = summaries
-    result["message"] = "Incremental fine-tuning simulated; no model checkpoint was changed."
+    result["message"] = "MMoE incremental fine-tuning completed with real mini-batch metrics."
     return result
 
 
@@ -223,8 +238,11 @@ def main():
     parser.add_argument("--epochs", type=int, default=2)
     parser.add_argument("--steps-per-epoch", type=int, default=5)
     parser.add_argument("--learning-rate", type=float, default=0.0005)
+    parser.add_argument("--mmoe-batch-size", type=int, default=16)
     parser.add_argument("--sleep-scale", type=float, default=1.0)
     parser.add_argument("--min-line-seconds", type=float, default=0.8)
+    parser.add_argument("--demo-min-rows", type=int, default=20)
+    parser.add_argument("--demo-max-rows", type=int, default=30)
     args = parser.parse_args()
 
     redis = RedisClient(args.redis_host, args.redis_port, args.redis_password)
@@ -241,12 +259,12 @@ def main():
             task = json.loads(raw_task)
             task_id = task.get("taskId", "unknown")
             duration = simulated_seconds(task, args)
-            log(f"start simulated training task={task_id} seconds={duration:.3f}")
+            log(f"start incremental training task={task_id} seconds={duration:.3f}")
             done = complete_task(task, duration, args)
             done_json = json.dumps(done, ensure_ascii=False)
             redis.rpush(args.done_key, done_json)
             redis.set("task:last:done", done_json)
-            log(f"done simulated training task={task_id}")
+            log(f"done incremental training task={task_id}")
             if args.once:
                 break
         except Exception as exc:

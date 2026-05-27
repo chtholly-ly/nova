@@ -2,8 +2,6 @@ package com.example.nova.flink.cf;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.ververica.cdc.connectors.mysql.source.MySqlSource;
-import com.ververica.cdc.debezium.JsonDebeziumDeserializationSchema;
 import org.apache.flink.api.common.eventtime.WatermarkStrategy;
 import org.apache.flink.api.common.functions.RichMapFunction;
 import org.apache.flink.api.common.serialization.SimpleStringSchema;
@@ -11,6 +9,8 @@ import org.apache.flink.api.java.utils.ParameterTool;
 import org.apache.flink.configuration.Configuration;
 import org.apache.flink.connector.kafka.sink.KafkaRecordSerializationSchema;
 import org.apache.flink.connector.kafka.sink.KafkaSink;
+import org.apache.flink.connector.kafka.source.KafkaSource;
+import org.apache.flink.connector.kafka.source.enumerator.initializer.OffsetsInitializer;
 import org.apache.flink.streaming.api.datastream.DataStream;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 import org.apache.flink.streaming.api.functions.sink.RichSinkFunction;
@@ -40,22 +40,12 @@ public class PearsonCollaborativeFilteringJob {
 
     public static void main(String[] args) throws Exception {
         ParameterTool params = ParameterTool.fromArgs(args);
-        String mysqlHost = params.get("mysql-host", "127.0.0.1");
-        int mysqlPort = params.getInt("mysql-port", 3306);
-        String mysqlUser = params.get("mysql-user", "flink_cdc");
-        String mysqlPassword = params.get("mysql-password", "flink_cdc_123");
-        String database = params.get("mysql-database", "nova");
-        String logTable = params.get("behavior-table", params.get("interaction-table", "behavior_logs"));
-
-        MySqlSource<String> source = MySqlSource.<String>builder()
-                .hostname(mysqlHost)
-                .port(mysqlPort)
-                .username(mysqlUser)
-                .password(mysqlPassword)
-                .databaseList(database)
-                .tableList(database + "." + logTable)
-                .serverTimeZone(params.get("server-time-zone", "Asia/Shanghai"))
-                .deserializer(new JsonDebeziumDeserializationSchema())
+        KafkaSource<String> source = KafkaSource.<String>builder()
+                .setBootstrapServers(params.get("kafka-bootstrap", "127.0.0.1:9092"))
+                .setTopics(params.get("behavior-topic", "nova_behavior_logs"))
+                .setGroupId(params.get("kafka-group-id", "nova-pearson-cf"))
+                .setStartingOffsets(startingOffsets(params.get("kafka-startup-mode", "latest")))
+                .setValueOnlyDeserializer(new SimpleStringSchema())
                 .build();
 
         StreamExecutionEnvironment env = StreamExecutionEnvironment.getExecutionEnvironment();
@@ -63,7 +53,7 @@ public class PearsonCollaborativeFilteringJob {
         env.setParallelism(params.getInt("parallelism", 1));
         env.getConfig().setGlobalJobParameters(params);
 
-        DataStream<String> recommendations = env.fromSource(source, WatermarkStrategy.noWatermarks(), "mysql-cdc-behavior-logs")
+        DataStream<String> recommendations = env.fromSource(source, WatermarkStrategy.noWatermarks(), "kafka-behavior-logs")
                 .map(new PearsonRecallFunction(params))
                 .name("pearson-cf-recall")
                 .filter(value -> value != null && !value.trim().isEmpty());
@@ -72,6 +62,13 @@ public class PearsonCollaborativeFilteringJob {
         recommendations.addSink(new RedisRecallSink(params)).name("redis-pearson-cf-cache");
 
         env.execute("nova-pearson-collaborative-filtering-recall");
+    }
+
+    private static OffsetsInitializer startingOffsets(String mode) {
+        if ("earliest".equalsIgnoreCase(mode)) {
+            return OffsetsInitializer.earliest();
+        }
+        return OffsetsInitializer.latest();
     }
 
     private static KafkaSink<String> kafkaSink(ParameterTool params) {

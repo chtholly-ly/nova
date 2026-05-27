@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+  <defs>
+    <style>
+      .bg { fill: #f7f9fc; }
+      .title { font: 700 34px "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; fill: #172033; }
+      .subtitle { font: 400 18px "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; fill: #5a6478; }
+      .stage-title { font: 700 22px "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; fill: #14213d; }
+      .stage-text { font: 400 16px "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; fill: #4b5568; }
+      .small { font: 400 14px "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; fill: #667085; }
+      .box { fill: #ffffff; stroke: #c8d3e3; stroke-width: 2; rx: 14; }
+      .accent-blue { fill: #e9f2ff; stroke: #5b8def; }
+      .accent-green { fill: #eaf8f0; stroke: #35a66b; }
+      .accent-orange { fill: #fff3e4; stroke: #e58a2a; }
+      .accent-purple { fill: #f0ecff; stroke: #7b61d1; }
+      .accent-red { fill: #fff0f0; stroke: #e06666; }
+      .arrow { stroke: #64748b; stroke-width: 3; fill: none; marker-end: url(#arrow); }
+      .lane { fill: #eef3f9; stroke: #d4ddea; stroke-width: 1; rx: 18; }
+    </style>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L9,3 L0,6 Z" fill="#64748b"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" width="1280" height="720"/>
+  <text class="title" x="60" y="62">视频推荐整体流程</text>
+  <text class="subtitle" x="60" y="95">从用户行为和视频特征出发，经过召回、粗排、精排、重排，生成最终推荐列表</text>
+
+  <rect class="lane" x="45" y="125" width="1190" height="500"/>
+
+  <rect class="box accent-blue" x="80" y="220" width="170" height="170"/>
+  <text class="stage-title" x="120" y="270">数据输入</text>
+  <text class="stage-text" x="110" y="306">用户行为</text>
+  <text class="stage-text" x="110" y="334">用户画像</text>
+  <text class="stage-text" x="110" y="362">视频信息</text>
+
+  <rect class="box accent-green" x="310" y="220" width="170" height="170"/>
+  <text class="stage-title" x="365" y="268">召回</text>
+  <text class="stage-text" x="340" y="305">Flink 协同过滤</text>
+  <text class="stage-text" x="340" y="333">Flink 知识推荐</text>
+  <text class="small" x="340" y="362">Top 100 候选</text>
+
+  <rect class="box accent-orange" x="540" y="220" width="170" height="170"/>
+  <text class="stage-title" x="595" y="268">粗排</text>
+  <text class="stage-text" x="585" y="306">MMoE</text>
+  <text class="stage-text" x="573" y="334">多任务打分</text>
+  <text class="small" x="580" y="362">Top 50</text>
+
+  <rect class="box accent-purple" x="770" y="220" width="170" height="170"/>
+  <text class="stage-title" x="825" y="268">精排</text>
+  <text class="stage-text" x="815" y="306">KuaiRand</text>
+  <text class="stage-text" x="800" y="334">精细兴趣预测</text>
+  <text class="small" x="810" y="362">Top 20</text>
+
+  <rect class="box accent-red" x="1000" y="220" width="170" height="170"/>
+  <text class="stage-title" x="1055" y="268">重排</text>
+  <text class="stage-text" x="1032" y="306">多样性控制</text>
+  <text class="stage-text" x="1032" y="334">作者/分类约束</text>
+  <text class="small" x="1040" y="362">最终列表</text>
+
+  <path class="arrow" d="M250 305 H305"/>
+  <path class="arrow" d="M480 305 H535"/>
+  <path class="arrow" d="M710 305 H765"/>
+  <path class="arrow" d="M940 305 H995"/>
+
+  <rect class="box" x="325" y="455" width="630" height="95"/>
+  <text class="stage-title" x="505" y="492">推荐结果缓存与服务返回</text>
+  <text class="stage-text" x="425" y="525">Redis: rec:{userId}，后端 /api/videos/feed?scene=recommend 返回推荐视频流</text>
+  <path class="arrow" d="M1085 390 C1085 485 990 502 960 502"/>
+
+  <text class="small" x="60" y="665">相关组件：flink-pearson-cf、flink-tag-recall、RecommendationPipelineService、models/model_service.py</text>
+</svg>
+

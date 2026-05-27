@@ -1,5 +1,19 @@
 # 视频推荐流程总结
 
+## 流程图
+
+![推荐整体流程](docs/images/recommendation-overall-flow.svg)
+
+![召回流程](docs/images/recall-flow.svg)
+
+![粗排流程](docs/images/coarse-rank-flow.svg)
+
+![精排流程](docs/images/fine-rank-flow.svg)
+
+![增量微调流程](docs/images/incremental-finetune-flow.svg)
+
+![重排流程](docs/images/rerank-flow.svg)
+
 本项目的视频推荐流程采用多阶段推荐架构，整体流程为：
 
 ```text
@@ -220,4 +234,3 @@ models/train_worker.py
 一句话概括：
 
 > 本项目推荐链路采用“Flink 召回、MMoE 粗排、KuaiRand 精排、多样性重排”的多阶段架构。召回阶段通过 Flink 协同过滤和 Flink 知识推荐生成候选视频；粗排阶段使用 MMoE 对候选集进行初步筛选；精排阶段使用 KuaiRand 模型进一步计算兴趣分数；重排阶段通过分类和作者去重控制提升推荐多样性；模型训练则结合定期全量训练和用户行为触发的增量训练。
-
