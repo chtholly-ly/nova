@@ -30,16 +30,22 @@ public class BehaviorLogService {
     private final ObjectMapper objectMapper;
     private final VideoCatalogService videoCatalogService;
     private final BehaviorLogKafkaPublisher behaviorLogKafkaPublisher;
+    private final MmoeSimulationSampleService mmoeSimulationSampleService;
+    private final MmoeRealtimePredictRequestPublisher mmoeRealtimePredictRequestPublisher;
 
     public BehaviorLogService(
             JdbcTemplate jdbcTemplate,
             ObjectMapper objectMapper,
             VideoCatalogService videoCatalogService,
-            BehaviorLogKafkaPublisher behaviorLogKafkaPublisher) {
+            BehaviorLogKafkaPublisher behaviorLogKafkaPublisher,
+            MmoeSimulationSampleService mmoeSimulationSampleService,
+            MmoeRealtimePredictRequestPublisher mmoeRealtimePredictRequestPublisher) {
         this.jdbcTemplate = jdbcTemplate;
         this.objectMapper = objectMapper;
         this.videoCatalogService = videoCatalogService;
         this.behaviorLogKafkaPublisher = behaviorLogKafkaPublisher;
+        this.mmoeSimulationSampleService = mmoeSimulationSampleService;
+        this.mmoeRealtimePredictRequestPublisher = mmoeRealtimePredictRequestPublisher;
     }
 
     public void recordExposure(String userCode, Map<String, Object> video, String scene) {
@@ -218,6 +224,8 @@ public class BehaviorLogService {
                 scene,
                 source,
                 properties);
+        mmoeSimulationSampleService.appendOneSample();
+        mmoeRealtimePredictRequestPublisher.publish(eventId, userCode, videoCode, behaviorType);
     }
 
     private void publishKafkaLog(

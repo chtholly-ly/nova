@@ -41,6 +41,14 @@ public class UserInterestTagRecallJob {
 
     public static void main(String[] args) throws Exception {
         ParameterTool params = ParameterTool.fromArgs(args);
+
+        /*
+         * Source 算子：
+         * 标签召回同时消费两类 Kafka 数据：
+         * 1. nova_behavior_logs：用户曝光、点击、点赞、收藏等实时行为。
+         * 2. nova_user_tag_events：用户主动修改兴趣标签时产生的事件。
+         * 两类消息都会触发后续 map 算子重新计算用户的标签召回结果。
+         */
         KafkaSource<String> source = KafkaSource.<String>builder()
                 .setBootstrapServers(params.get("kafka-bootstrap", "127.0.0.1:9092"))
                 .setTopics(inputTopics(params))
@@ -54,11 +62,24 @@ public class UserInterestTagRecallJob {
         env.setParallelism(params.getInt("parallelism", 1));
         env.getConfig().setGlobalJobParameters(params);
 
+        /*
+         * map 算子：
+         * TagRecallFunction 把行为日志或兴趣标签变更事件转换成用户兴趣集合，
+         * 再读取 MySQL 中当前可公开视频，按标签匹配度、热度、新鲜度计算召回分。
+         *
+         * filter 算子：
+         * 用户没有标签或没有命中公开视频时不会输出结果，这里过滤空消息。
+         */
         DataStream<String> outputs = env.fromSource(source, WatermarkStrategy.noWatermarks(), "kafka-tag-recall-input")
                 .map(new TagRecallFunction(params))
                 .name("tag-recall")
                 .filter(value -> value != null && !value.trim().isEmpty());
 
+        /*
+         * Sink 算子：
+         * Kafka topic nova_recall_tag 用于观察实时召回结果；
+         * Redis key recall:tag:user:{userId} 用于后端推荐接口快速读取候选视频。
+         */
         outputs.sinkTo(kafkaSink(params)).name("kafka-tag-recall-topic");
         outputs.addSink(new RedisRecallSink(params)).name("redis-tag-recall-cache");
 
@@ -66,6 +87,7 @@ public class UserInterestTagRecallJob {
     }
 
     private static List<String> inputTopics(ParameterTool params) {
+        // 支持逗号分隔的多个 topic，方便一个 Flink Source 同时接行为和标签事件。
         List<String> topics = new ArrayList<>();
         addTopic(topics, params.get("behavior-topic", "nova_behavior_logs"));
         addTopic(topics, params.get("tag-topic", "nova_user_tag_events"));
@@ -85,6 +107,7 @@ public class UserInterestTagRecallJob {
     }
 
     private static OffsetsInitializer startingOffsets(String mode) {
+        // 演示历史数据时用 earliest；线上只处理新事件时用 latest。
         if ("earliest".equalsIgnoreCase(mode)) {
             return OffsetsInitializer.earliest();
         }
@@ -102,6 +125,10 @@ public class UserInterestTagRecallJob {
                 .build();
     }
 
+    /**
+     * 核心标签召回算子。
+     * 该算子把 Kafka 事件转换成用户兴趣，再对 MySQL 中的视频候选集进行实时打分。
+     */
     static final class TagRecallFunction extends RichMapFunction<String, String> {
         private final ParameterTool params;
         private transient VideoCandidateCache cache;
@@ -116,18 +143,23 @@ public class UserInterestTagRecallJob {
         @Override
         public void open(Configuration parameters) {
             topN = params.getInt("top-n", 20);
+            // 曝光日志数量大、信号弱，默认不让曝光触发召回，避免低价值消息刷屏。
             ignoreExposure = params.getBoolean("ignore-exposure", true);
+            // 视频候选集定时从 MySQL 刷新，保存当前可公开视频及其标签、热度信息。
             cache = new VideoCandidateCache(params);
+            // 用户兴趣标签定时从 MySQL 刷新，也可以被 nova_user_tag_events 立即触发。
             userInterestLookup = new UserInterestLookup(params);
         }
 
         @Override
         public String map(String behaviorJson) throws Exception {
+            // 1. 将行为日志或兴趣标签事件抽象成统一的 UserInterestEvent。
             UserInterestEvent event = UserInterestEvent.fromBehaviorJson(behaviorJson, userInterestLookup, ignoreExposure);
             if (event == null || event.userId == null || event.tags.isEmpty()) {
                 return null;
             }
 
+            // 2. 遍历当前视频候选集，对每个公开视频计算标签匹配分、热度分和新鲜度分。
             List<VideoCandidate> candidates = cache.currentVideos();
             List<RecallItem> recalls = candidates.stream()
                     .filter(video -> !"private".equalsIgnoreCase(video.visibility))
@@ -154,6 +186,10 @@ public class UserInterestTagRecallJob {
         }
     }
 
+    /**
+     * Redis Sink。
+     * Sorted Set 的 member 是 videoId，score 是标签召回分数。
+     */
     static final class RedisRecallSink extends RichSinkFunction<String> {
         private final ParameterTool params;
         private transient Jedis jedis;
@@ -197,6 +233,10 @@ public class UserInterestTagRecallJob {
         }
     }
 
+    /**
+     * 用户兴趣维表。
+     * 通过 MySQL 查询 user id -> user_code，以及 user_code -> interest_tags。
+     */
     static final class UserInterestLookup {
         private final ParameterTool params;
         private final Map<String, String> userCodeById = new HashMap<>();
@@ -218,6 +258,7 @@ public class UserInterestTagRecallJob {
         }
 
         private void refreshIfNeeded() {
+            // 维表不是每条消息都查库，而是按 user-refresh-ms 做本地缓存刷新。
             long now = System.currentTimeMillis();
             if (now - lastRefresh < params.getLong("user-refresh-ms", 30_000L)) {
                 return;
@@ -259,6 +300,10 @@ public class UserInterestTagRecallJob {
         }
     }
 
+    /**
+     * 视频候选集缓存。
+     * 标签召回面对的是所有已发布公开视频，所以这里按固定间隔从 MySQL 拉取视频信息。
+     */
     static final class VideoCandidateCache {
         private final ParameterTool params;
         private final AtomicLong lastRefresh = new AtomicLong(0);
@@ -269,6 +314,7 @@ public class UserInterestTagRecallJob {
         }
 
         List<VideoCandidate> currentVideos() {
+            // video-refresh-ms 控制候选池刷新频率，减少每条 Kafka 消息都查库的压力。
             long now = System.currentTimeMillis();
             long intervalMs = params.getLong("video-refresh-ms", 30_000L);
             if (now - lastRefresh.get() > intervalMs) {
@@ -317,6 +363,10 @@ public class UserInterestTagRecallJob {
         }
     }
 
+    /**
+     * 统一后的用户兴趣事件。
+     * 不管输入是行为日志还是兴趣标签更新，后续召回只关心用户、兴趣标签和触发来源。
+     */
     static final class UserInterestEvent {
         final String userId;
         final List<String> tags;
@@ -331,6 +381,7 @@ public class UserInterestTagRecallJob {
         }
 
         static UserInterestEvent fromBehaviorJson(String behaviorJson, UserInterestLookup lookup, boolean ignoreExposure) throws Exception {
+            // 后端写入 Kafka 的消息保持 op + after 的结构，便于多条 Flink 链路复用。
             JsonNode root = MAPPER.readTree(behaviorJson);
             String op = root.path("op").asText();
             JsonNode after = root.path("after");
@@ -340,6 +391,7 @@ public class UserInterestTagRecallJob {
             String table = root.path("table").asText("");
             String eventType = root.path("event_type").asText("");
             if ("users".equalsIgnoreCase(table) || "interest_tags_update".equalsIgnoreCase(eventType)) {
+                // 用户修改兴趣标签时，直接使用事件里的新标签触发召回。
                 String rawUserId = coalesce(after, "user_code", "user_id");
                 if (rawUserId == null) {
                     return null;
@@ -359,6 +411,7 @@ public class UserInterestTagRecallJob {
             if (rawUserId == null) {
                 return null;
             }
+            // 普通行为日志会把用户画像标签和本次视频标签合并，形成更完整的兴趣集合。
             String userId = hasText(after.path("user_code").asText(null)) ? rawUserId : lookup.userCode(rawUserId);
             LinkedHashSet<String> tags = new LinkedHashSet<>(lookup.interestTags(userId));
             String tagName = coalesce(after, "tag_name", "category");
@@ -374,6 +427,7 @@ public class UserInterestTagRecallJob {
     }
 
     private static List<String> parseEventTags(JsonNode after) {
+        // nova_user_tag_events 中优先使用数组 tags；老字段 interest_tags 仍兼容 a|b|c 格式。
         JsonNode tagsNode = after.path("tags");
         if (tagsNode.isArray()) {
             LinkedHashSet<String> tags = new LinkedHashSet<>();
@@ -387,6 +441,10 @@ public class UserInterestTagRecallJob {
         return parsePipeTags(after.path("interest_tags").asText(""));
     }
 
+    /**
+     * 单个视频候选。
+     * 召回打分只需要视频 id、标题、类别、标签、可见性、热度和发布时间。
+     */
     static final class VideoCandidate {
         final String videoId;
         final String title;
@@ -421,6 +479,9 @@ public class UserInterestTagRecallJob {
         }
     }
 
+    /**
+     * 输出给 Kafka 和 Redis 的召回 item。
+     */
     public static final class RecallItem {
         public final String videoId;
         public final String title;
@@ -437,6 +498,7 @@ public class UserInterestTagRecallJob {
         }
 
         static RecallItem from(UserInterestEvent event, VideoCandidate video) {
+            // 标签交集越多，说明用户兴趣和视频内容越接近。
             Set<String> matched = new LinkedHashSet<>(event.tags);
             matched.retainAll(video.tags);
             if (event.tags.contains(video.category)) {
@@ -445,6 +507,7 @@ public class UserInterestTagRecallJob {
             if (matched.isEmpty()) {
                 return new RecallItem(video.videoId, video.title, "no matched tags", 0.0, Collections.emptyList());
             }
+            // 分数由三部分组成：标签匹配度 + 视频热度 + 新鲜度。
             double tagScore = matched.size() * 20.0;
             double heatScore = Math.log1p(video.views) * 0.8 + Math.log1p(video.likes * 3 + video.comments * 2);
             double ageHours = Math.max(1, (Instant.now().getEpochSecond() - video.createdTs) / 3600.0);

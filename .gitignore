@@ -6,6 +6,7 @@
 .m2/
 node_modules/
 frontend/node_modules/
+.ssh_known_hosts
 
 # Build outputs
 target/
@@ -46,6 +47,7 @@ models/**/*.mp4
 models/**/*.avi
 models/**/*.mov
 models/**/*.mkv
+database/mmoe_import/mmoe_interactions_train.csv
 
 # Generated reports
 *.pdf

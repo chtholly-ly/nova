@@ -5,6 +5,7 @@ Endpoints:
   POST /rank/mmoe
   POST /rank/kuairand
   POST /rank/pipeline
+  POST /predict/mmoe
 
 The service is deliberately dependency-light so the Java backend can call it in
 development. In demo mode it ranks backend candidates with deterministic scores
@@ -24,23 +25,28 @@ from pathlib import Path
 from typing import Any
 
 from demo_mmoe_data import demo_source_path, load_demo_rows, rank_with_demo_rows
+from real_mmoe_finetune import predict_mmoe_rows
 
 
 ROOT = Path(__file__).resolve().parent
 KUAI_DIR = ROOT / "KuaiRand-27K"
 MMOE_MODEL = ROOT / "MMoE" / "models" / "complete_mmoe_model.pth"
+MMOE_CURRENT_MODEL = ROOT / "MMoE" / "models" / "current" / "complete_mmoe_model.pth"
 
+# KuaiRand 的在线可用数据和 checkpoint 不完整，因此服务启动时只做懒加载尝试。
 _kuairand_predictor = None
 _kuairand_load_attempted = False
 
 
 def stable_jitter(user_id: str, video_id: str, stage: str) -> float:
+    """Generate deterministic jitter so demo ranking is stable but not tied."""
     raw = f"{stage}:{user_id}:{video_id}".encode("utf-8")
     value = int(hashlib.md5(raw).hexdigest()[:8], 16)
     return (value % 10000) / 100000.0
 
 
 def number(value: Any, default: float = 0.0) -> float:
+    """Safely convert request values to float for heuristic fallback scoring."""
     try:
         return float(value)
     except (TypeError, ValueError):
@@ -48,6 +54,7 @@ def number(value: Any, default: float = 0.0) -> float:
 
 
 def heuristic_rank(stage: str, payload: dict[str, Any]) -> list[dict[str, Any]]:
+    """Fallback ranker used when demo rows cannot produce scores."""
     user_id = str(payload.get("userId") or payload.get("user_id") or "")
     top_n = int(payload.get("topN") or payload.get("top_k") or 20)
     candidates = payload.get("candidates") or []
@@ -73,6 +80,7 @@ def heuristic_rank(stage: str, payload: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def load_kuairand_predictor():
+    """Try to load KuaiRand predictor only once; keep service usable if missing."""
     global _kuairand_predictor, _kuairand_load_attempted
     if _kuairand_load_attempted:
         return _kuairand_predictor
@@ -112,6 +120,7 @@ def mmoe_rank(payload: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def pipeline_rank(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    """Backend recommendation pipeline: MMoE coarse rank, KuaiRand fine rank."""
     coarse_payload = dict(payload)
     coarse_payload["topN"] = int(payload.get("coarseTopN") or 50)
     coarse = mmoe_rank(coarse_payload)
@@ -122,13 +131,28 @@ def pipeline_rank(payload: dict[str, Any]) -> list[dict[str, Any]]:
     return kuairand_rank(fine_payload)
 
 
+def mmoe_predict(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    """Realtime inference entry used by Flink.
+
+    Flink has already joined request candidates with feature rows, so Python only
+    validates the samples and calls predict_mmoe_rows for MMoE forward inference.
+    """
+    samples = payload.get("samples") or []
+    if not isinstance(samples, list):
+        raise ValueError("samples must be a list")
+    rows = [item for item in samples if isinstance(item, dict)]
+    return predict_mmoe_rows(rows)
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
+        # Health endpoint is useful before submitting the Flink realtime predict job.
         if self.path == "/health":
             self.write_json({
                 "ok": True,
                 "mode": "mmoe-demo-sample",
                 "mmoeModelExists": MMOE_MODEL.exists(),
+                "mmoeCurrentModelExists": MMOE_CURRENT_MODEL.exists(),
                 "mmoeDemoRows": len(load_demo_rows()),
                 "mmoeDemoSource": demo_source_path(),
                 "kuairandLoaded": False,
@@ -140,6 +164,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             payload = self.read_json()
+            # /rank/* is used by the backend recommendation page.
             if self.path == "/rank/mmoe":
                 items = mmoe_rank(payload)
                 stage = "mmoe"
@@ -149,6 +174,11 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/rank/pipeline":
                 items = pipeline_rank(payload)
                 stage = "pipeline"
+            elif self.path == "/predict/mmoe":
+                # /predict/mmoe is used by the Flink realtime inference job.
+                items = mmoe_predict(payload)
+                self.write_json({"stage": "mmoe_predict", "model": "mmoe", "items": items})
+                return
             else:
                 self.write_json({"error": "not found"}, status=404)
                 return
@@ -179,6 +209,7 @@ def main():
     parser.add_argument("--port", type=int, default=18080)
     args = parser.parse_args()
 
+    # ThreadingHTTPServer keeps multiple Flink requests from blocking each other.
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     print(f"nova model service listening on http://{args.host}:{args.port}", flush=True)
     server.serve_forever()

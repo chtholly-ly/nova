@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#1f2937"/>
+    </marker>
+    <style>
+      .title { font: 700 26px "Microsoft YaHei", Arial, sans-serif; fill: #111827; }
+      .subtitle { font: 16px "Microsoft YaHei", Arial, sans-serif; fill: #475569; }
+      .box-title { font: 700 17px "Microsoft YaHei", Arial, sans-serif; fill: #111827; }
+      .text { font: 14px "Microsoft YaHei", Arial, sans-serif; fill: #1f2937; }
+      .small { font: 12px "Microsoft YaHei", Arial, sans-serif; fill: #475569; }
+      .tiny { font: 11px "Microsoft YaHei", Arial, sans-serif; fill: #64748b; }
+      .panel { fill: #eef5ff; stroke: #8ab4f8; stroke-width: 2; }
+      .branch { fill: #ffffff; stroke: #93c5fd; stroke-width: 2; }
+      .box { fill: #ffffff; stroke: #64748b; stroke-width: 1.6; }
+      .source { fill: #fff7ed; stroke: #fb923c; stroke-width: 1.8; }
+      .sink { fill: #f0fdf4; stroke: #22c55e; stroke-width: 1.8; }
+      .sim { fill: #faf5ff; stroke: #a855f7; stroke-width: 2; stroke-dasharray: 8 6; }
+      .note { fill: #fff7ed; stroke: #f59e0b; stroke-width: 1.6; stroke-dasharray: 7 5; }
+      .line { stroke: #1f2937; stroke-width: 1.8; fill: none; marker-end: url(#arrow); }
+      .dash { stroke: #7c3aed; stroke-width: 1.8; fill: none; stroke-dasharray: 7 5; marker-end: url(#arrow); }
+    </style>
+  </defs>
+
+  <rect width="1600" height="900" fill="#ffffff"/>
+  <g opacity="0.45">
+    <path d="M0 40H1600M0 80H1600M0 120H1600M0 160H1600M0 200H1600M0 240H1600M0 280H1600M0 320H1600M0 360H1600M0 400H1600M0 440H1600M0 480H1600M0 520H1600M0 560H1600M0 600H1600M0 640H1600M0 680H1600M0 720H1600M0 760H1600M0 800H1600M0 840H1600" stroke="#e5e7eb" stroke-width="1"/>
+    <path d="M40 0V900M80 0V900M120 0V900M160 0V900M200 0V900M240 0V900M280 0V900M320 0V900M360 0V900M400 0V900M440 0V900M480 0V900M520 0V900M560 0V900M600 0V900M640 0V900M680 0V900M720 0V900M760 0V900M800 0V900M840 0V900M880 0V900M920 0V900M960 0V900M1000 0V900M1040 0V900M1080 0V900M1120 0V900M1160 0V900M1200 0V900M1240 0V900M1280 0V900M1320 0V900M1360 0V900M1400 0V900M1440 0V900M1480 0V900M1520 0V900M1560 0V900" stroke="#e5e7eb" stroke-width="1"/>
+  </g>
+
+  <text class="title" x="70" y="58">本系统实时召回链路：Flink 协同过滤召回 + Flink 标签召回</text>
+  <text class="subtitle" x="70" y="88">说明：召回部分使用本系统真实代码实现；MMoE 训练与打分数据使用 interaction.csv 数据集模拟。</text>
+
+  <rect class="source" x="70" y="155" width="185" height="92" rx="12"/>
+  <text class="box-title" x="94" y="187">前端实时交互</text>
+  <text class="text" x="94" y="214">播放 / 点击 / 点赞</text>
+  <text class="text" x="94" y="236">收藏 / 评论 / 标签变化</text>
+
+  <rect class="box" x="315" y="150" width="170" height="102" rx="12"/>
+  <text class="box-title" x="356" y="184">后端服务</text>
+  <text class="text" x="339" y="212">写 behavior_logs</text>
+  <text class="text" x="339" y="235">发布 Kafka 事件</text>
+
+  <rect class="box" x="545" y="150" width="185" height="102" rx="12"/>
+  <text class="box-title" x="609" y="184">Kafka</text>
+  <text class="small" x="575" y="213">nova_behavior_logs</text>
+  <text class="small" x="575" y="235">nova_user_tag_events</text>
+
+  <path class="line" d="M255 201H315"/>
+  <path class="line" d="M485 201H545"/>
+
+  <rect class="panel" x="70" y="300" width="1050" height="500" rx="36"/>
+  <text class="box-title" x="420" y="334">Flink 实时召回内部处理流程（本系统真实实现）</text>
+
+  <rect class="branch" x="105" y="365" width="980" height="180" rx="24"/>
+  <text class="box-title" x="130" y="397">链路一：Pearson 协同过滤召回</text>
+  <text class="small" x="130" y="420">对应代码：flink-pearson-cf / PearsonCollaborativeFilteringJob</text>
+
+  <rect class="box" x="130" y="445" width="125" height="60" rx="10"/>
+  <text class="text" x="143" y="471">1. KafkaSource</text>
+  <text class="tiny" x="136" y="492">Watermark: noWatermarks</text>
+
+  <rect class="box" x="295" y="445" width="135" height="60" rx="10"/>
+  <text class="text" x="309" y="471">2. map 算子</text>
+  <text class="tiny" x="309" y="492">RichMapFunction 解析</text>
+
+  <rect class="box" x="470" y="445" width="150" height="60" rx="10"/>
+  <text class="text" x="489" y="471">3. 本地状态 Map</text>
+  <text class="tiny" x="484" y="492">HashMap 评分矩阵</text>
+
+  <rect class="box" x="660" y="445" width="150" height="60" rx="10"/>
+  <text class="text" x="682" y="471">4. Pearson 计算</text>
+  <text class="tiny" x="675" y="492">相似用户 + 候选视频</text>
+
+  <rect class="box" x="850" y="445" width="155" height="60" rx="10"/>
+  <text class="text" x="872" y="471">5. filter + sink</text>
+  <text class="tiny" x="864" y="492">KafkaSink / RedisSink</text>
+
+  <path class="line" d="M255 475H295"/>
+  <path class="line" d="M430 475H470"/>
+  <path class="line" d="M620 475H660"/>
+  <path class="line" d="M810 475H850"/>
+
+  <rect class="branch" x="105" y="580" width="980" height="180" rx="24"/>
+  <text class="box-title" x="130" y="612">链路二：用户兴趣标签召回</text>
+  <text class="small" x="130" y="635">对应代码：flink-tag-recall / UserInterestTagRecallJob</text>
+
+  <rect class="box" x="130" y="660" width="125" height="60" rx="10"/>
+  <text class="text" x="143" y="686">1. KafkaSource</text>
+  <text class="tiny" x="135" y="707">两个 topic 合并消费</text>
+
+  <rect class="box" x="295" y="660" width="135" height="60" rx="10"/>
+  <text class="text" x="309" y="686">2. map 算子</text>
+  <text class="tiny" x="309" y="707">RichMapFunction 解析</text>
+
+  <rect class="box" x="470" y="660" width="150" height="60" rx="10"/>
+  <text class="text" x="488" y="686">3. 维表缓存</text>
+  <text class="tiny" x="482" y="707">MySQL -> 本地 Map</text>
+
+  <rect class="box" x="660" y="660" width="150" height="60" rx="10"/>
+  <text class="text" x="685" y="686">4. 标签匹配</text>
+  <text class="tiny" x="679" y="707">兴趣标签匹配打分</text>
+
+  <rect class="box" x="850" y="660" width="155" height="60" rx="10"/>
+  <text class="text" x="872" y="686">5. filter + sink</text>
+  <text class="tiny" x="864" y="707">KafkaSink / RedisSink</text>
+
+  <path class="line" d="M255 690H295"/>
+  <path class="line" d="M430 690H470"/>
+  <path class="line" d="M620 690H660"/>
+  <path class="line" d="M810 690H850"/>
+
+  <path class="line" d="M638 252V365"/>
+  <path class="line" d="M638 252V580"/>
+
+  <rect class="sink" x="1175" y="405" width="175" height="92" rx="12"/>
+  <text class="box-title" x="1215" y="437">召回结果输出</text>
+  <text class="small" x="1200" y="465">Kafka: nova_recall_cf</text>
+  <text class="small" x="1200" y="486">Redis: recall:cf:user</text>
+
+  <rect class="sink" x="1175" y="620" width="175" height="92" rx="12"/>
+  <text class="box-title" x="1215" y="652">召回结果输出</text>
+  <text class="small" x="1200" y="680">Kafka: nova_recall_tag</text>
+  <text class="small" x="1200" y="701">Redis: recall:tag:user</text>
+
+  <path class="line" d="M1005 475H1175"/>
+  <path class="line" d="M1005 690H1175"/>
+
+  <rect class="box" x="1175" y="250" width="250" height="88" rx="14"/>
+  <text class="box-title" x="1214" y="283">后端推荐接口</text>
+  <text class="text" x="1200" y="311">合并 CF + 标签召回候选视频</text>
+  <text class="small" x="1200" y="331">去重、补齐候选集、传给排序层</text>
+
+  <path class="line" d="M1262 497V620"/>
+  <path class="line" d="M1262 405V338"/>
+
+  <rect class="sim" x="1175" y="760" width="330" height="92" rx="16"/>
+  <text class="box-title" x="1210" y="793">MMoE 训练 / 打分：数据集模拟</text>
+  <text class="text" x="1200" y="821">interaction.csv 抽样作为训练样本</text>
+  <text class="small" x="1200" y="842">输出 click_score / like_score 后参与排序</text>
+
+  <path class="dash" d="M1300 338V760"/>
+
+  <rect class="note" x="1015" y="95" width="430" height="105" rx="14"/>
+  <text class="box-title" x="1042" y="127">边界说明</text>
+  <text class="text" x="1042" y="155">本系统自己实现：协同过滤召回、标签召回</text>
+  <text class="text" x="1042" y="180">课程设计模拟：MMoE 训练数据、增量训练样本</text>
+</svg>

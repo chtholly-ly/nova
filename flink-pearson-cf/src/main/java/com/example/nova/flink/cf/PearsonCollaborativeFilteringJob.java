@@ -40,6 +40,12 @@ public class PearsonCollaborativeFilteringJob {
 
     public static void main(String[] args) throws Exception {
         ParameterTool params = ParameterTool.fromArgs(args);
+
+        /*
+         * Source 算子：
+         * 后端把用户曝光、点击、点赞、收藏等行为写入 Kafka 的 nova_behavior_logs。
+         * 
+         */
         KafkaSource<String> source = KafkaSource.<String>builder()
                 .setBootstrapServers(params.get("kafka-bootstrap", "127.0.0.1:9092"))
                 .setTopics(params.get("behavior-topic", "nova_behavior_logs"))
@@ -53,11 +59,25 @@ public class PearsonCollaborativeFilteringJob {
         env.setParallelism(params.getInt("parallelism", 1));
         env.getConfig().setGlobalJobParameters(params);
 
+        /*
+         * map 算子：
+         * PearsonRecallFunction 会把一条行为日志解析成用户-视频隐式评分，
+         * 并在算子内维护 user -> video -> score 与 video -> users 两个状态表。
+         *
+         * filter 算子：
+         * 协同过滤需要有相似用户和候选视频。如果当前行为暂时算不出召回结果，
+         * map 会返回 null，这里过滤掉空结果，避免写入无意义消息。
+         */
         DataStream<String> recommendations = env.fromSource(source, WatermarkStrategy.noWatermarks(), "kafka-behavior-logs")
                 .map(new PearsonRecallFunction(params))
                 .name("pearson-cf-recall")
                 .filter(value -> value != null && !value.trim().isEmpty());
 
+        /*
+         * Sink 算子：
+         * Kafka 保存召回结果，方便下游观察和接入；
+         * Redis 保存 recall:cf:user:{userId}，供后端推荐接口快速合并召回候选。
+         */
         recommendations.sinkTo(kafkaSink(params)).name("kafka-pearson-cf-topic");
         recommendations.addSink(new RedisRecallSink(params)).name("redis-pearson-cf-cache");
 
@@ -65,6 +85,7 @@ public class PearsonCollaborativeFilteringJob {
     }
 
     private static OffsetsInitializer startingOffsets(String mode) {
+        // 
         if ("earliest".equalsIgnoreCase(mode)) {
             return OffsetsInitializer.earliest();
         }
@@ -82,6 +103,10 @@ public class PearsonCollaborativeFilteringJob {
                 .build();
     }
 
+    /**
+     * 核心实时计算算子。
+     * 生产环境可以把这些 Map 换成 Flink keyed state / RocksDB state backend。
+     */
     static final class PearsonRecallFunction extends RichMapFunction<String, String> {
         private final ParameterTool params;
         private transient Map<String, Map<String, Double>> userVideoScores;
@@ -96,8 +121,11 @@ public class PearsonCollaborativeFilteringJob {
 
         @Override
         public void open(Configuration parameters) {
+            // userVideoScores 表示用户兴趣向量：一个用户对多个视频的隐式评分。
             userVideoScores = new HashMap<>();
+            // videoUsers 是倒排索引：看过同一个视频的用户会成为相似用户候选。
             videoUsers = new HashMap<>();
+            // 行为日志里可能同时出现数据库 id 和业务 code，这里负责做一次轻量转换。
             idCodeLookup = new IdCodeLookup(params);
             topN = params.getInt("top-n", 20);
             maxNeighbors = params.getInt("max-neighbors", 50);
@@ -105,15 +133,18 @@ public class PearsonCollaborativeFilteringJob {
 
         @Override
         public String map(String cdcJson) throws Exception {
+            // 1. 解析 Kafka 中的行为 JSON，并把点击、点赞、停留时长等行为转成隐式评分。
             BehaviorEvent event = BehaviorEvent.fromCdcJson(cdcJson, idCodeLookup);
             if (event == null || event.userId == null || event.videoId == null) {
                 return null;
             }
 
+            // 2. 增量更新当前用户的兴趣向量，同时维护视频到用户的倒排索引。
             userVideoScores.computeIfAbsent(event.userId, ignored -> new HashMap<>())
                     .merge(event.videoId, event.score, Math::max);
             videoUsers.computeIfAbsent(event.videoId, ignored -> new LinkedHashSet<>()).add(event.userId);
 
+            // 3. 找到和当前用户看过共同视频的用户，使用 Pearson 相关系数计算相似度。
             Map<String, Double> currentVector = userVideoScores.getOrDefault(event.userId, Collections.emptyMap());
             Set<String> neighborCandidates = candidateNeighbors(currentVector.keySet(), event.userId);
             List<Neighbor> neighbors = neighborCandidates.stream()
@@ -123,6 +154,7 @@ public class PearsonCollaborativeFilteringJob {
                     .limit(maxNeighbors)
                     .collect(Collectors.toList());
 
+            // 4. 从相似用户看过、当前用户没看过的视频中生成候选召回集。
             Map<String, CandidateScore> scores = new HashMap<>();
             for (Neighbor neighbor : neighbors) {
                 Map<String, Double> neighborVector = userVideoScores.getOrDefault(neighbor.userId, Collections.emptyMap());
@@ -138,6 +170,7 @@ public class PearsonCollaborativeFilteringJob {
                 }
             }
 
+            // 5. 按协同过滤分数排序，取 TopN；如果没有候选，说明当前数据还不足以形成 CF 召回。
             List<RecallItem> recalls = scores.values().stream()
                     .sorted(Comparator.comparingDouble((CandidateScore item) -> item.score).reversed())
                     .limit(topN)
@@ -160,6 +193,7 @@ public class PearsonCollaborativeFilteringJob {
         }
 
         private Set<String> candidateNeighbors(Set<String> watchedVideos, String currentUser) {
+            // 通过共同视频找相似用户候选，避免和全量用户两两计算。
             Set<String> candidates = new HashSet<>();
             for (String videoId : watchedVideos) {
                 candidates.addAll(videoUsers.getOrDefault(videoId, Collections.emptySet()));
@@ -169,6 +203,10 @@ public class PearsonCollaborativeFilteringJob {
         }
     }
 
+    /**
+     * Redis Sink。
+     * 使用 Sorted Set 保存召回视频，score 是协同过滤分数，后端推荐服务会读取该 key。
+     */
     static final class RedisRecallSink extends RichSinkFunction<String> {
         private final ParameterTool params;
         private transient Jedis jedis;
@@ -212,6 +250,11 @@ public class PearsonCollaborativeFilteringJob {
         }
     }
 
+    /**
+     * 轻量维表查询。
+     * Kafka 日志以 id 为主时，Flink 需要查 MySQL 把 id 映射成 user_code / video_code，
+     * 这样 Redis key 和后端已有推荐逻辑都能兼容。
+     */
     static final class IdCodeLookup {
         private final ParameterTool params;
         private final Map<String, String> userCodeById = new HashMap<>();
@@ -273,6 +316,10 @@ public class PearsonCollaborativeFilteringJob {
         }
     }
 
+    /**
+     * Flink 内部使用的行为事件。
+     * 这里只保留协同过滤需要的 userId、videoId 和隐式反馈分数。
+     */
     static final class BehaviorEvent {
         final String userId;
         final String videoId;
@@ -285,6 +332,7 @@ public class PearsonCollaborativeFilteringJob {
         }
 
         static BehaviorEvent fromCdcJson(String cdcJson, IdCodeLookup lookup) throws Exception {
+            // 后端写入 Kafka 的消息保持 Debezium 风格：op + after。
             JsonNode root = MAPPER.readTree(cdcJson);
             String op = root.path("op").asText();
             JsonNode after = root.path("after");
@@ -312,6 +360,7 @@ public class PearsonCollaborativeFilteringJob {
         }
 
         private static double behaviorScore(JsonNode event) {
+            // 将多种行为折算成隐式评分：强互动权重更高，负反馈降低分数。
             double score = 1.0;
             score += event.path("is_click").asInt(0) * 1.5;
             score += event.path("click").asInt(0) * 1.5;
@@ -371,6 +420,7 @@ public class PearsonCollaborativeFilteringJob {
     }
 
     private static double pearson(Map<String, Double> left, Map<String, Double> right) {
+        // Pearson 至少需要两个共同视频，否则相似度不稳定，直接返回 0。
         List<String> common = left.keySet().stream().filter(right::containsKey).collect(Collectors.toList());
         int n = common.size();
         if (n < 2) {

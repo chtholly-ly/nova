@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="420" viewBox="0 0 1500 420">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#111827"/>
+    </marker>
+    <style>
+      .grid { stroke: #e5e7eb; stroke-width: 1; }
+      .title { font: 700 18px "Microsoft YaHei", Arial, sans-serif; fill: #ff1f1f; }
+      .panel-title { font: 700 14px "Microsoft YaHei", Arial, sans-serif; fill: #ff1f1f; }
+      .box-title { font: 700 13px "Microsoft YaHei", Arial, sans-serif; fill: #111827; }
+      .text { font: 12px "Microsoft YaHei", Arial, sans-serif; fill: #111827; }
+      .small { font: 11px "Microsoft YaHei", Arial, sans-serif; fill: #374151; }
+      .tiny { font: 10px "Microsoft YaHei", Arial, sans-serif; fill: #4b5563; }
+      .box { fill: #fff; stroke: #111827; stroke-width: 1.2; }
+      .flink { fill: #fff; stroke: #111827; stroke-width: 1.2; }
+      .tech { fill: #f8fafc; stroke: #111827; stroke-width: 1.2; }
+      .window { fill: #fff7ed; stroke: #f97316; stroke-width: 2; }
+      .line { stroke: #111827; stroke-width: 1.35; fill: none; marker-end: url(#arrow); }
+      .dash { stroke: #f97316; stroke-width: 1.4; stroke-dasharray: 6 5; fill: none; marker-end: url(#arrow); }
+      .label { font: 10px "Microsoft YaHei", Arial, sans-serif; fill: #111827; }
+    </style>
+  </defs>
+
+  <rect width="1500" height="420" fill="#fff"/>
+  <g opacity="0.75">
+    <path class="grid" d="M0 20H1500M0 40H1500M0 60H1500M0 80H1500M0 100H1500M0 120H1500M0 140H1500M0 160H1500M0 180H1500M0 200H1500M0 220H1500M0 240H1500M0 260H1500M0 280H1500M0 300H1500M0 320H1500M0 340H1500M0 360H1500M0 380H1500M0 400H1500"/>
+    <path class="grid" d="M20 0V420M40 0V420M60 0V420M80 0V420M100 0V420M120 0V420M140 0V420M160 0V420M180 0V420M200 0V420M220 0V420M240 0V420M260 0V420M280 0V420M300 0V420M320 0V420M340 0V420M360 0V420M380 0V420M400 0V420M420 0V420M440 0V420M460 0V420M480 0V420M500 0V420M520 0V420M540 0V420M560 0V420M580 0V420M600 0V420M620 0V420M640 0V420M660 0V420M680 0V420M700 0V420M720 0V420M740 0V420M760 0V420M780 0V420M800 0V420M820 0V420M840 0V420M860 0V420M880 0V420M900 0V420M920 0V420M940 0V420M960 0V420M980 0V420M1000 0V420M1020 0V420M1040 0V420M1060 0V420M1080 0V420M1100 0V420M1120 0V420M1140 0V420M1160 0V420M1180 0V420M1200 0V420M1220 0V420M1240 0V420M1260 0V420M1280 0V420M1300 0V420M1320 0V420M1340 0V420M1360 0V420M1380 0V420M1400 0V420M1420 0V420M1440 0V420M1460 0V420M1480 0V420"/>
+  </g>
+
+  <text class="title" x="420" y="38">链路二：实时增量训练链路 —— MySQL 小表 CDC + Flink 状态特征计算 + 20s 滚动窗口 + Redis 触发增量训练</text>
+
+  <rect class="box" x="38" y="170" width="116" height="62" rx="8"/>
+  <text class="text" x="62" y="194">真实交互行为</text>
+  <text class="tiny" x="58" y="214">behavior_logs 写入成功</text>
+
+  <path class="line" d="M154 201H190"/>
+  <text class="label" x="158" y="190">同步写入</text>
+
+  <rect class="box" x="190" y="170" width="126" height="62" rx="8"/>
+  <text class="text" x="230" y="194">MySQL 小表</text>
+  <text class="tiny" x="207" y="214">mmoe_interactions_1000</text>
+
+  <path class="line" d="M316 201H355"/>
+  <text class="label" x="322" y="190">binlog</text>
+
+  <rect class="flink" x="355" y="76" width="820" height="250" rx="30"/>
+  <text class="panel-title" x="668" y="104">Flink Streaming 实时计算内部流程</text>
+
+  <rect class="tech" x="384" y="170" width="108" height="62" rx="7"/>
+  <text class="box-title" x="405" y="194">MySQL CDC</text>
+  <text class="tiny" x="398" y="214">Startup latest</text>
+
+  <path class="line" d="M492 201H528"/>
+
+  <rect class="tech" x="528" y="170" width="112" height="62" rx="7"/>
+  <text class="box-title" x="555" y="194">map / filter</text>
+  <text class="tiny" x="542" y="214">解析字段、过滤脏样本</text>
+
+  <path class="line" d="M640 201H676"/>
+
+  <rect class="tech" x="676" y="170" width="124" height="62" rx="7"/>
+  <text class="box-title" x="704" y="194">join 维表</text>
+  <text class="tiny" x="692" y="214">mmoe_categories</text>
+
+  <path class="line" d="M800 201H836"/>
+
+  <rect class="tech" x="836" y="150" width="142" height="102" rx="8"/>
+  <text class="box-title" x="875" y="176">Keyed State</text>
+  <text class="tiny" x="852" y="196">维护 user / author /</text>
+  <text class="tiny" x="852" y="212">category 统计状态</text>
+  <text class="tiny" x="852" y="228">计算 CTR、点赞率等特征</text>
+
+  <path class="line" d="M978 201H1014"/>
+
+  <rect class="tech" x="1014" y="170" width="126" height="62" rx="7"/>
+  <text class="box-title" x="1046" y="194">map 生成样本</text>
+  <text class="tiny" x="1030" y="214">sampleLine + 交叉特征</text>
+
+  <path class="dash" d="M738 170V126H907V150"/>
+  <text class="label" x="758" y="121">作业启动时加载基线 1000 条，预热统计状态</text>
+
+  <path class="line" d="M1140 201H1198"/>
+
+  <rect class="window" x="1198" y="146" width="122" height="110" rx="10"/>
+  <text class="box-title" x="1225" y="174">20s 滚动窗口</text>
+  <text class="tiny" x="1214" y="196">TumblingProcessingTime</text>
+  <text class="tiny" x="1214" y="214">聚合 sampleLines</text>
+  <text class="tiny" x="1214" y="232">生成训练任务 JSON</text>
+
+  <path class="line" d="M1320 201H1358"/>
+
+  <rect class="box" x="1358" y="148" width="112" height="86" rx="10"/>
+  <text class="box-title" x="1392" y="176">Redis</text>
+  <text class="tiny" x="1380" y="198">task:todo</text>
+  <text class="tiny" x="1376" y="216">触发 Python 训练</text>
+
+  <path class="line" d="M1470 190C1492 190 1492 296 1336 296H1320"/>
+
+  <rect class="box" x="1198" y="286" width="122" height="62" rx="8"/>
+  <text class="box-title" x="1234" y="310">Kafka</text>
+  <text class="tiny" x="1210" y="330">nova_mmoe_train_samples</text>
+
+  <path class="line" d="M1077 232V317H1198"/>
+  <text class="label" x="1092" y="306">逐条输出训练样本</text>
+
+  <rect class="box" x="1058" y="352" width="170" height="54" rx="8"/>
+  <text class="box-title" x="1101" y="375">Python Worker</text>
+  <text class="tiny" x="1088" y="394">读取 sampleLines 增量训练</text>
+
+  <path class="line" d="M1414 234V379H1228"/>
+
+  <rect class="box" x="842" y="352" width="136" height="54" rx="8"/>
+  <text class="box-title" x="884" y="375">模型仓库</text>
+  <text class="tiny" x="870" y="394">保存 finetune checkpoint</text>
+
+  <path class="line" d="M1058 379H978"/>
+</svg>
